@@ -50,8 +50,22 @@ interface LanguageState {
   setLanguage: (language: string) => void;
 }
 
+// UI State Types
+export type FinishKey = 'anthracite' | 'beige' | 'silk' | 'pearl' | 'white';
+
+interface UiState {
+  menuOpen: boolean;
+  finish: FinishKey;
+  galleryIndex: number;
+  failedRequest: string | null;
+  setMenuOpen: (menuOpen: boolean) => void;
+  setFinish: (finish: FinishKey) => void;
+  setGalleryIndex: (galleryIndex: number) => void;
+  setFailedRequest: (failedRequest: string | null) => void;
+}
+
 // Product Types
-interface Product {
+export interface Product {
   id: string;
   name: string;
   category: string;
@@ -72,7 +86,9 @@ interface ProductForm {
 }
 
 // Combined Store Type
-type Store = AdminState & CatalogState & ProductState & LanguageState;
+type Store = AdminState & CatalogState & ProductState & LanguageState & UiState;
+
+type PersistedStore = Pick<Store, 'token' | 'isAuthenticated' | 'language'>;
 
 const emptyForm: ProductForm = {
   id: '',
@@ -85,7 +101,7 @@ const emptyForm: ProductForm = {
 };
 
 export const useStore = create<Store>()(
-  persist<Store>(
+  persist<Store, [], [], PersistedStore>(
     (set, get) => ({
       // Admin State
       isAuthenticated: false,
@@ -135,6 +151,16 @@ export const useStore = create<Store>()(
       // Language State
       language: 'mk',
       setLanguage: (language: string) => set({ language }),
+
+      // UI State
+      menuOpen: false,
+      finish: 'anthracite',
+      galleryIndex: 0,
+      failedRequest: null,
+      setMenuOpen: (menuOpen: boolean) => set({ menuOpen }),
+      setFinish: (finish: FinishKey) => set({ finish }),
+      setGalleryIndex: (galleryIndex: number) => set({ galleryIndex }),
+      setFailedRequest: (failedRequest: string | null) => set({ failedRequest }),
     }),
     {
       name: 'variador-store',

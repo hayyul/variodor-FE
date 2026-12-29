@@ -1,126 +1,134 @@
 import { useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useStore } from '../store';
 import { getApiUrl } from '../config/api';
-
-const mkd = (n: number) =>
-  new Intl.NumberFormat('mk-MK', { maximumFractionDigits: 0 }).format(n) +
-  ' ден';
+import {
+  PHONE_DISPLAY,
+  PHONE_HREF,
+  WHATSAPP_NUMBER,
+  formatPrice,
+} from '../config/site';
+import { useStore } from '../store';
 
 export default function Product() {
   const { t } = useTranslation();
-  const { id } = useParams();
-  const nav = useNavigate();
-  const currentProduct = useStore((state) => state.currentProduct);
-  const setCurrentProduct = useStore((state) => state.setCurrentProduct);
-  const cacheProductDetails = useStore((state) => state.cacheProductDetails);
-  const getCachedProductDetails = useStore(
-    (state) => state.getCachedProductDetails,
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  // Prefer the already loaded list, so a door opened from the catalogue is instant.
+  const product = useStore(
+    (state) =>
+      state.productDetailsCache[id] ??
+      Object.values(state.productsCache)
+        .flat()
+        .find((p) => p.id === id),
   );
+  const missing = useStore((state) => state.failedRequest === `missing:${id}`);
+  const offline = useStore((state) => state.failedRequest === `product:${id}`);
+  const index = useStore((state) => state.galleryIndex);
+  const setGalleryIndex = useStore((state) => state.setGalleryIndex);
+  const cacheProductDetails = useStore((state) => state.cacheProductDetails);
+  const setFailedRequest = useStore((state) => state.setFailedRequest);
 
   useEffect(() => {
-    if (!id) return;
-
-    // Check cache first
-    const cached = getCachedProductDetails(id);
-    if (cached) {
-      setCurrentProduct(cached);
-      // Preload all product images
-      cached.images?.forEach((imgUrl) => {
-        const img = new Image();
-        img.src = imgUrl;
-      });
-      return;
-    }
-
-    // Fetch from API if not cached
-    fetch(getApiUrl('/api/products/' + id))
-      .then((r) => r.json())
-      .then((product) => {
-        setCurrentProduct(product);
-        cacheProductDetails(id, product);
-        // Preload all product images
-        product.images?.forEach((imgUrl: string) => {
-          const img = new Image();
-          img.src = imgUrl;
-        });
+    setGalleryIndex(0);
+    if (!id || product) return;
+    setFailedRequest(null);
+    fetch(getApiUrl('/api/products/' + encodeURIComponent(id)))
+      .then(async (r) => {
+        const data = r.ok ? await r.json() : null;
+        if (data?.id) cacheProductDetails(id, data);
+        else setFailedRequest(`${r.status < 500 ? 'missing' : 'product'}:${id}`);
+      })
+      .catch((error) => {
+        console.error('Failed to load product:', error);
+        setFailedRequest(`product:${id}`);
       });
   }, [id]);
 
-  if (!currentProduct) return <div>...</div>;
+  if (!product) {
+    return (
+      <section className="notice min-h-[80svh]">
+        <div className="shell" role="status">
+          <p>{t(missing ? 'product.notFound' : offline ? 'catalog.error' : 'catalog.loading')}</p>
+          {(missing || offline) && (
+            <Link to="/catalog" className="btn btn-brand">
+              {t('product.allProducts')}
+            </Link>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  const images = product.images ?? [];
+  const specs = Object.entries(product.specs || {}).filter(([, v]) => v);
+  const order = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    `${t('product.contact')}: ${product.name}`,
+  )}`;
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-5">
-        <button onClick={() => nav(-1)} className="px-3 py-2 border rounded">
-          ← {t('product.back')}
+    <article className="product">
+      <div className="product-wall">
+        {images.length > 0 && (
+          <div className="door-photo" data-cat={product.category}>
+            <img src={images[index] ?? images[0]} alt={product.name} />
+          </div>
+        )}
+        {images.length > 1 && (
+          <div className="product-thumbs">
+            {images.map((src, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`${t('product.photo')} ${i + 1}`}
+                aria-pressed={i === index}
+                onClick={() => setGalleryIndex(i)}
+              >
+                <img src={src} alt="" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="product-copy">
+        <button type="button" onClick={() => navigate(-1)} className="text-link">
+          {t('product.back')}
         </button>
-      </div>
-
-      <div className="grid md:grid-cols-2 gap-8 items-start bg-white rounded-3xl p-6 border">
-        <img
-          src={currentProduct.images[0]}
-          alt={currentProduct.name}
-          loading="eager"
-          className="w-full h-[520px] object-contain bg-slate-50 rounded-2xl"
-        />
-
-        <div>
-          <h1 className="text-3xl font-extrabold text-slate-900">
-            {currentProduct.name}
-          </h1>
-          <div className="text-2xl font-bold mt-2">
-            {currentProduct.price_mkd === 0
-              ? t('product.priceOnRequest')
-              : mkd(currentProduct.price_mkd)}
-          </div>
-
-          {currentProduct.description && (
-            <p className="mt-4 text-slate-700 leading-relaxed">
-              {currentProduct.description}
-            </p>
-          )}
-
-          {Object.keys(currentProduct.specs || {}).length > 0 && (
-            <>
-              <div className="h-px bg-slate-200 my-6"></div>
-              <h3 className="font-semibold text-lg mb-3">
-                {t('product.specifications')}
-              </h3>
-              <ul className="space-y-3">
-                {Object.entries(currentProduct.specs || {}).map(([k, v]) => (
-                  <li key={k} className="flex flex-wrap gap-x-2 gap-y-0.5">
-                    <span className="font-semibold whitespace-nowrap">
-                      {k}:
-                    </span>
-                    <span className="text-slate-700 break-words min-w-0">
-                      {v}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          <div className="h-px bg-slate-200 my-6"></div>
-
-          <div className="flex gap-3">
-            <a
-              href={`https://wa.me/3890000000?text=${encodeURIComponent(
-                t('product.contact') + ': ' + currentProduct.name,
-              )}`}
-              target="_blank"
-              className="px-4 py-2 rounded bg-green-600 text-white"
-            >
-              {t('product.contact')}
-            </a>
-            <a href="/" className="px-4 py-2 rounded border">
-              {t('product.catalog')}
-            </a>
-          </div>
+        <h1 className="page-title">{product.name}</h1>
+        <p className="product-price">
+          {product.price_mkd === 0
+            ? t('product.priceOnRequest')
+            : formatPrice(product.price_mkd)}
+        </p>
+        <div className="product-actions">
+          <a href={order} target="_blank" rel="noopener noreferrer" className="btn btn-brand">
+            {t('product.contact')}
+          </a>
+          <a href={PHONE_HREF} className="btn btn-line">
+            {PHONE_DISPLAY}
+          </a>
         </div>
+        {product.description && (
+          <p className="product-description">{product.description}</p>
+        )}
+        {specs.length > 0 && (
+          <>
+            <h2 className="font-display">{t('product.specifications')}</h2>
+            <dl className="specs">
+              {specs.map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+        <Link to={`/catalog?cat=${product.category}`} className="text-link">
+          {t('product.allProducts')}
+        </Link>
       </div>
-    </div>
+    </article>
   );
 }

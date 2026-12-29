@@ -2,6 +2,21 @@ import { useEffect } from 'react';
 import { useStore } from '../store';
 import { getApiUrl } from '../config/api';
 
+/** Resolves once the page has not been scrolled for a moment. */
+const scrollPause = (quietFor: number) =>
+  new Promise<void>((resolve) => {
+    const done = () => {
+      window.removeEventListener('scroll', restart);
+      resolve();
+    };
+    const restart = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(done, quietFor);
+    };
+    let timer = window.setTimeout(done, quietFor);
+    window.addEventListener('scroll', restart, { passive: true });
+  });
+
 export const usePrefetch = () => {
   const cacheProducts = useStore((state) => state.cacheProducts);
   const getCachedProducts = useStore((state) => state.getCachedProducts);
@@ -9,10 +24,17 @@ export const usePrefetch = () => {
   const getCachedProductDetails = useStore((state) => state.getCachedProductDetails);
 
   useEffect(() => {
+    // Product lists are several megabytes. On phones, wait for a pause so that
+    // loading them doesn't start mid-scroll, and leave decoding photos for later.
+    const phone = window.matchMedia('(pointer: coarse)').matches;
+    let cancelled = false;
+
     const prefetchAll = async () => {
       const categories = ['interior', 'exterior', 'windows'];
 
       for (const category of categories) {
+        if (phone) await scrollPause(1500);
+        if (cancelled) return;
         // Skip if already cached
         if (getCachedProducts(category)) continue;
 
@@ -21,6 +43,7 @@ export const usePrefetch = () => {
             getApiUrl(`/api/products?category=${category}`)
           );
           const data = await response.json();
+          if (!response.ok || !Array.isArray(data)) continue;
           cacheProducts(category, data);
 
           // Preload all product images and cache product details
@@ -31,7 +54,7 @@ export const usePrefetch = () => {
             }
 
             // Preload images
-            if (product.images && product.images.length > 0) {
+            if (!phone && product.images && product.images.length > 0) {
               product.images.forEach((imgUrl: string) => {
                 const img = new Image();
                 img.src = imgUrl;
@@ -46,6 +69,9 @@ export const usePrefetch = () => {
 
     // Start prefetching after a small delay
     const timer = setTimeout(prefetchAll, 1000);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 };

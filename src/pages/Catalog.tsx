@@ -1,184 +1,169 @@
-import React, { useMemo } from 'react';
+import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  MdPhone,
-  MdEmail,
-  MdLocationOn,
-} from 'react-icons/md';
-import { useStore } from '../store';
+import Door from '../components/Door';
+import Reveal from '../components/Reveal';
 import { getApiUrl } from '../config/api';
+import {
+  ADDRESS,
+  EMAIL,
+  MAP_HREF,
+  PHONE_DISPLAY,
+  PHONE_HREF,
+  formatPrice,
+} from '../config/site';
+import { useDoorTransition } from '../hooks/useDoorTransition';
+import { useStore } from '../store';
 
-const mkd = (n: number) =>
-  new Intl.NumberFormat('mk-MK', { maximumFractionDigits: 0 }).format(n) +
-  ' ден';
-
-export default function Catalog() {
+function Contact() {
   const { t } = useTranslation();
-  const products = useStore((state) => state.products);
-  const q = useStore((state) => state.q);
-  const setProducts = useStore((state) => state.setProducts);
-  const cacheProducts = useStore((state) => state.cacheProducts);
-  const getCachedProducts = useStore((state) => state.getCachedProducts);
-  const [isLoading, setIsLoading] = React.useState(false);
+  const lines = [
+    { label: t('catalog.contact.phone'), value: PHONE_DISPLAY, href: PHONE_HREF },
+    { label: t('catalog.contact.email'), value: EMAIL, href: `mailto:${EMAIL}` },
+    { label: t('catalog.contact.address'), value: ADDRESS, href: MAP_HREF },
+  ];
+  return (
+    <section className="contact">
+      <div className="shell contact-grid">
+        <div className="contact-copy">
+          <Reveal as="h1" className="page-title">
+            {t('catalog.contact.title')}
+          </Reveal>
+          <p className="mt-6 max-w-[34ch] text-lg text-graphite">
+            {t('catalog.contact.intro')}
+          </p>
+          <dl className="contact-lines">
+            {lines.map((line, i) => (
+              <Reveal key={line.label} delay={120 + i * 90}>
+                <dt>{line.label}</dt>
+                <dd className="font-display">
+                  <a
+                    href={line.href}
+                    {...(line.href === MAP_HREF
+                      ? { target: '_blank', rel: 'noopener noreferrer' }
+                      : {})}
+                  >
+                    {line.value}
+                  </a>
+                </dd>
+              </Reveal>
+            ))}
+          </dl>
+        </div>
+        <div className="contact-door" aria-hidden="true">
+          <Door finish="anthracite">
+            <div className="door-glow" />
+          </Door>
+        </div>
+      </div>
+    </section>
+  );
+}
 
-  const [params] = useSearchParams();
-  const cat = params.get('cat') || 'interior';
+function Showroom({ cat }: { cat: string }) {
+  const { t } = useTranslation();
+  const products = useStore((state) => state.productsCache[cat]);
+  const failed = useStore((state) => state.failedRequest === cat);
+  const cacheProducts = useStore((state) => state.cacheProducts);
+  const setFailedRequest = useStore((state) => state.setFailedRequest);
+  const followDoor = useDoorTransition();
 
   const load = async () => {
-    // Check cache first
-    const cached = getCachedProducts(cat);
-    if (cached && cached.length > 0) {
-      setProducts(cached);
-      // Preload images for cached products to ensure they're ready
-      cached.forEach((product) => {
-        if (product.images && product.images.length > 0) {
-          const img = new Image();
-          img.src = product.images[0];
-        }
-      });
-      return;
-    }
-
-    // If not in cache, fetch from API
-    setIsLoading(true);
+    setFailedRequest(null);
     try {
       const response = await fetch(getApiUrl(`/api/products?category=${cat}`));
       const data = await response.json();
-      setProducts(data);
+      if (!response.ok || !Array.isArray(data)) throw new Error('Bad response');
       cacheProducts(cat, data);
-
-      // Preload images in background
-      data.forEach((product: any) => {
-        if (product.images && product.images.length > 0) {
-          const img = new Image();
-          img.src = product.images[0];
-        }
-      });
     } catch (error) {
       console.error('Failed to load products:', error);
-    } finally {
-      setIsLoading(false);
+      setFailedRequest(cat);
     }
   };
 
-  React.useEffect(() => {
-    if (cat !== 'contact') {
-      load();
-    }
+  useEffect(() => {
+    if (!products) load();
   }, [cat]);
 
-  const filtered = useMemo(() => {
-    const _q = q.toLowerCase();
-    return products.filter((p) => !_q || p.name.toLowerCase().includes(_q));
-  }, [products, q]);
+  const known = ['interior', 'exterior', 'windows'].includes(cat);
 
   return (
-    <div>
-      {cat === 'contact' ? (
-        /* Contact Section */
-        <div className="bg-white rounded-2xl border shadow-sm p-8">
-          <h2 className="text-2xl font-bold text-slate-900 mb-6 text-center">
-            {t('catalog.contact.title')}
-          </h2>
-          <div className="grid md:grid-cols-3 gap-6">
-            <div className="flex items-start gap-4">
-              <div className="flex-shrink-0 w-12 h-12 bg-red-50 rounded-full flex items-center justify-center">
-                <MdPhone className="text-2xl text-red-600" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-slate-900 mb-1">
-                  {t('catalog.contact.phone')}
-                </h3>
-                <a
-                  href="tel:+38978346253"
-                  className="text-slate-600 hover:text-red-600 transition"
-                >
-                  +389 78 346 253
-                </a>
-              </div>
-            </div>
+    <section className="showroom" data-cat={cat}>
+      <div className="shell showroom-head">
+        <Reveal as="h1" className="page-title">
+          {t(`catalog.categories.${known ? cat : 'interior'}`)}
+        </Reveal>
+        <p className="max-w-[40ch] text-lg text-graphite">
+          {known && t(`home.products.${cat}Desc`)}
+        </p>
+      </div>
 
-            <div className="flex items-start gap-4">
-              <div className="flex-shrink-0 w-12 h-12 bg-red-50 rounded-full flex items-center justify-center">
-                <MdEmail className="text-2xl text-red-600" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-slate-900 mb-1">
-                  {t('catalog.contact.email')}
-                </h3>
-                <a
-                  href="mailto:demirel1972@yahoo.com"
-                  className="text-slate-600 hover:text-red-600 transition"
+      {products?.length ? (
+        <ul className="bays">
+          {products.map((p, i) => (
+            <li key={p.id}>
+              <Reveal kind="light" delay={(i % 4) * 140}>
+                <Link
+                  to={`/product/${encodeURIComponent(p.id)}`}
+                  onClick={(e) => followDoor(e, `/product/${encodeURIComponent(p.id)}`)}
+                  className="bay"
                 >
-                  demirel1972@yahoo.com
-                </a>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-4">
-              <div className="flex-shrink-0 w-12 h-12 bg-red-50 rounded-full flex items-center justify-center">
-                <MdLocationOn className="text-2xl text-red-600" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-slate-900 mb-1">
-                  {t('catalog.contact.address')}
-                </h3>
-                <a
-                  href="https://maps.google.com/?q=18-ti+Noemvri+Gostivar+1230"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-slate-600 hover:text-red-600 transition"
-                >
-                  18-ti Noemvri, Gostivar 1230
-                </a>
-              </div>
-            </div>
+                  <div className="bay-wall">
+                    {p.images[0] && (
+                      <div className="door-photo" data-cat={cat}>
+                        <img src={p.images[0]} alt="" loading="lazy" decoding="async" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="bay-label">
+                    <h2 className="font-display">{p.name}</h2>
+                    <p>
+                      {p.price_mkd === 0
+                        ? t('product.priceOnRequest')
+                        : formatPrice(p.price_mkd)}
+                    </p>
+                  </div>
+                </Link>
+              </Reveal>
+            </li>
+          ))}
+        </ul>
+      ) : products || failed ? (
+        <div className="notice">
+          <div className="shell">
+            <p>{t(failed && !products ? 'catalog.error' : 'catalog.empty')}</p>
+            {failed && !products ? (
+              <button type="button" className="btn btn-brand" onClick={load}>
+                {t('catalog.retry')}
+              </button>
+            ) : (
+              <a href={PHONE_HREF} className="btn btn-brand">
+                {PHONE_DISPLAY}
+              </a>
+            )}
           </div>
         </div>
       ) : (
-        <>
-          {isLoading ? (
-            <div className="flex justify-center items-center py-20">
-              <div className="text-center">
-                <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-red-600 mb-4"></div>
-                <p className="text-slate-600">Се вчитува...</p>
-              </div>
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="text-slate-600">{t('catalog.noProducts')}</div>
-          ) : (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((p) => (
-                <Link
-                  key={p.id}
-                  to={`/product/${p.id}`}
-                  className="block bg-white rounded-2xl border hover:shadow-lg transition overflow-hidden"
-                >
-                  <div className="w-full h-96 bg-slate-50 flex items-center justify-center overflow-hidden">
-                    <img
-                      src={p.images[0]}
-                      alt={p.name}
-                      loading="lazy"
-                      className="max-w-full max-h-full object-contain"
-                    />
-                  </div>
-                  <div className="p-4 text-center">
-                    <h3 className="text-lg font-bold text-slate-800">
-                      {p.name}
-                    </h3>
-                    <div className="mt-2 text-slate-700 font-semibold">
-                      {p.price_mkd === 0
-                        ? t('product.priceOnRequest')
-                        : mkd(p.price_mkd)}
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </>
+        <div role="status">
+          <span className="sr-only">{t('catalog.loading')}</span>
+          <ul className="bays" aria-hidden="true">
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i} className="bay bay-loading">
+                <div className="bay-wall">
+                  <div className="bay-ghost" style={{ animationDelay: `${i * 160}ms` }} />
+                </div>
+                <div className="bay-label" />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-    </div>
+    </section>
   );
+}
+
+export default function Catalog() {
+  const [params] = useSearchParams();
+  const cat = params.get('cat') || 'interior';
+  return cat === 'contact' ? <Contact /> : <Showroom key={cat} cat={cat} />;
 }

@@ -69,8 +69,15 @@
       "title": "Na kontaktoni",
       "phone": "Telefoni",
       "email": "Email-i",
-      "address": "Adresa"
-    }
+      "address": "Adresa",
+      "intro": "Na telefononi, na shkruani ose na vizitoni në Gostivar.",
+      "call": "Na telefononi",
+      "openMap": "Hap hartën"
+    },
+    "loading": "Duke u ngarkuar…",
+    "error": "Produktet nuk u ngarkuan. Kontrolloni lidhjen dhe provoni përsëri.",
+    "retry": "Provo përsëri",
+    "empty": "Në këtë kategori ende nuk ka modele të publikuara. Na telefononi për ofertë."
   },
   "product": {
     "back": "Mbrapa",
@@ -78,10 +85,19 @@
     "contact": "Kontakti për porosi",
     "catalog": "Katalogu",
     "currency": "den",
-    "priceOnRequest": "Çmimi sipas kërkesës"
+    "priceOnRequest": "Çmimi sipas kërkesës",
+    "call": "Na telefononi",
+    "notFound": "Ky produkt nuk u gjet.",
+    "allProducts": "Të gjitha produktet",
+    "photo": "Fotoja"
   },
   "footer": {
-    "copyright": "© {{year}} Variodor"
+    "copyright": "© {{year}} Variodor",
+    "tagline": "Dyer dhe dritare premium për shtëpinë tuaj",
+    "links": "Faqet",
+    "home": "Ballina",
+    "contact": "Kontakti",
+    "rights": "Të gjitha të drejtat e rezervuara."
   },
   "language": {
     "sq": "Shqip",
@@ -89,28 +105,51 @@
   },
   "home": {
     "hero": {
-      "title": "Elevate Your Home With Variodor",
-      "button": "Explore Catalog"
+      "title": "Lartësoni shtëpinë tuaj me Variodor",
+      "subtitle": "Dyer dhe dritare premium për shtëpinë tuaj",
+      "button": "Shfleto katalogun"
     },
     "products": {
-      "title": "Our Product Models",
-      "interiorDesc": "Premium interior doors with modern design and perfect finish for your home",
-      "exteriorDesc": "Durable exterior doors with top security and energy efficiency",
-      "windowsDesc": "High-quality PVC windows with excellent insulation and modern look"
+      "title": "Modelet tona të produkteve",
+      "view": "Shiko modelet",
+      "interiorDesc": "Dyer të brendshme premium me dizajn modern dhe përfundim të përsosur për shtëpinë tuaj",
+      "exteriorDesc": "Dyer të jashtme të qëndrueshme me siguri të lartë dhe efikasitet energjetik",
+      "windowsDesc": "Dritare PVC të cilësisë së lartë me izolim të shkëlqyer dhe pamje moderne"
     },
     "features": {
-      "title": "Key Features",
-      "moneyback": "45-Day Money-Back Guarantee",
-      "moneybackDesc": "We stand behind our quality",
-      "installation": "Installation Included",
-      "installationDesc": "Professional installation by our team",
-      "scratchResistant": "Scratch-Resistant Surface",
-      "scratchResistantDesc": "Durable surface for long-lasting use",
-      "softClose": "Automatic Soft-Close Option",
-      "softCloseDesc": "Quiet and smooth closing"
+      "title": "Karakteristikat kryesore",
+      "moneyback": "Garanci 5-vjeçare për të gjitha produktet tona",
+      "moneybackDesc": "Ne qëndrojmë pas cilësisë sonë",
+      "installation": "Montimi i përfshirë",
+      "installationDesc": "Instalim profesional nga ekipi ynë",
+      "scratchResistant": "Sipërfaqe rezistente ndaj gërvishtjeve",
+      "scratchResistantDesc": "Sipërfaqe e qëndrueshme për përdorim afatgjatë",
+      "softClose": "Mbyllje automatike e qetë",
+      "softCloseDesc": "Mekanizëm soft-close për mbyllje të qetë dhe të butë"
     },
     "materials": {
-      "title": "Material Showcase"
+      "title": "Ekspozita e materialeve",
+      "intro": "Zgjidhni përfundimin dhe shikojeni në derë.",
+      "choose": "Përfundimi",
+      "finishes": {
+        "anthracite": "Antracit",
+        "beige": "Bezhë e butë",
+        "silk": "Gri mëndafshi",
+        "pearl": "E bardhë perle",
+        "white": "Llak i bardhë"
+      },
+      "list": {
+        "wood": "Dru",
+        "metal": "Metal",
+        "glass": "Xham",
+        "pvc": "PVC",
+        "steel": "Çelik"
+      }
     }
+  },
+  "nav": {
+    "open": "Hap menynë",
+    "close": "Mbyll menynë",
+    "home": "Variodor, ballina"
   }
 }
