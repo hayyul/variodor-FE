@@ -102,7 +102,7 @@ function Showroom({ cat }: { cat: string }) {
         <ul className="bays">
           {products.map((p, i) => (
             <li key={p.id}>
-              <Reveal kind="light" delay={(i % 4) * 140}>
+              <Reveal kind="bay" delay={(i % 4) * 140}>
                 <Link
                   to={`/product/${encodeURIComponent(p.id)}`}
                   onClick={(e) => followDoor(e, `/product/${encodeURIComponent(p.id)}`)}

@@ -3,8 +3,8 @@ import type { CSSProperties, ElementType, ReactNode } from 'react';
 
 interface RevealProps {
   as?: ElementType;
-  /** rise: text and blocks. wipe: photos. light: showroom bays. draw: line art. */
-  kind?: 'rise' | 'wipe' | 'light' | 'draw';
+  /** rise: text and blocks. wipe: photos. bay: showroom doors. draw: line art. */
+  kind?: 'rise' | 'wipe' | 'bay' | 'draw';
   delay?: number;
   className?: string;
   children: ReactNode;

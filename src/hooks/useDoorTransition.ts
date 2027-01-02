@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 
 type TransitionDocument = Document & {
-  startViewTransition?: (update: () => void) => unknown;
+  startViewTransition?: (update: () => Promise<void>) => unknown;
 };
 
 /**
@@ -27,6 +27,12 @@ export const useDoorTransition = () => {
     event.preventDefault();
     const door = event.currentTarget.querySelector<HTMLElement>('.door-photo');
     if (door) door.style.setProperty('view-transition-name', 'door');
-    doc.startViewTransition(() => flushSync(() => navigate(to)));
+    doc.startViewTransition(async () => {
+      flushSync(() => navigate(to));
+      // Product photos are large. Have this one ready, or the door blinks on arrival.
+      const photo = document.querySelector<HTMLImageElement>('.product-wall .door-photo img');
+      const limit = new Promise((resolve) => setTimeout(resolve, 600));
+      await Promise.race([photo?.decode().catch(() => undefined), limit]);
+    });
   };
 };
