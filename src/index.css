@@ -164,6 +164,7 @@
   font-size: 0.82rem;
   font-weight: 500;
   letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .site-nav a::after {
   content: '';
@@ -215,6 +216,7 @@
   transition: transform 0.9s var(--soft-close), visibility 0s;
 }
 .site-menu nav { display: grid; gap: 22px; font-size: clamp(1.6rem, 7.4vw, 2.4rem); line-height: 1.15; }
+.site-menu nav a { text-transform: uppercase; }
 .site-menu [aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--brand); text-underline-offset: 8px; }
 @media (min-width: 900px) {
   .site-nav { display: flex; }

@@ -14,12 +14,25 @@ export default function Header() {
 
   const showNav = pathname !== '/admin';
   const current =
-    pathname === '/catalog' ? params.get('cat') || 'interior' : null;
-  const links = [...CATEGORIES, 'contact' as const].map((key) => ({
-    key,
-    to: `/catalog?cat=${key}`,
-    label: t(`catalog.categories.${key}`),
-  }));
+    pathname === '/'
+      ? 'home'
+      : pathname === '/catalog'
+        ? params.get('cat') || 'interior'
+        : null;
+  const links = [
+    { key: 'home', to: '/', label: t('footer.home') },
+    ...[...CATEGORIES, 'contact' as const].map((key) => ({
+      key,
+      to: `/catalog?cat=${key}`,
+      label: t(`catalog.categories.${key}`),
+    })),
+  ];
+
+  const follow = (to: string) => {
+    setMenuOpen(false);
+    // Already on the home page: the link takes the visitor back to the door.
+    if (to === '/' && pathname === '/') window.scrollTo(0, 0);
+  };
 
   // The bar steps aside while scrolling down and returns on the way up.
   useEffect(() => {
@@ -61,7 +74,7 @@ export default function Header() {
     <>
       <header ref={ref} className="site-header" data-menu={menuOpen}>
         <div className="shell flex items-center justify-between gap-6">
-          <Link to="/" aria-label={t('nav.home')} onClick={() => setMenuOpen(false)}>
+          <Link to="/" aria-label={t('nav.home')} onClick={() => follow('/')}>
             <img
               src="/logos/vario-logo.png"
               alt=""
@@ -77,6 +90,7 @@ export default function Header() {
                     key={link.key}
                     to={link.to}
                     aria-current={current === link.key ? 'page' : undefined}
+                    onClick={() => follow(link.to)}
                   >
                     {link.label}
                   </Link>
@@ -106,7 +120,7 @@ export default function Header() {
                 key={link.key}
                 to={link.to}
                 aria-current={current === link.key ? 'page' : undefined}
-                onClick={() => setMenuOpen(false)}
+                onClick={() => follow(link.to)}
               >
                 {link.label}
               </Link>
