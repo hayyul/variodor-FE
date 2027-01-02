@@ -42,7 +42,7 @@ function Collections() {
       <Reveal kind="wipe" className="panels">
         {CATEGORIES.map((key) => (
           <Link key={key} to={`/catalog?cat=${key}`} className="panel" data-cat={key}>
-            <img src={CATEGORY_PHOTOS[key]} alt="" />
+            <img src={CATEGORY_PHOTOS[key]} alt="" decoding="async" />
             <div className="panel-copy">
               <h3 className="font-display">{t(`catalog.categories.${key}`)}</h3>
               <div className="panel-more">

@@ -2,10 +2,18 @@ import { useEffect } from 'react';
 import { useStore } from '../store';
 import { getApiUrl } from '../config/api';
 
-/** Resolves once the page has not been scrolled for a moment. */
+/** The door scene on the home page is still on screen. */
+const atTheDoor = () => {
+  const hero = document.querySelector('.hero');
+  return !!hero && hero.getBoundingClientRect().bottom > 0;
+};
+
+/** Resolves once the page has not been scrolled for a moment, away from the door. */
 const scrollPause = (quietFor: number) =>
   new Promise<void>((resolve) => {
     const done = () => {
+      // Scrolling on restarts the wait, so there is nothing to poll here.
+      if (atTheDoor()) return;
       window.removeEventListener('scroll', restart);
       resolve();
     };
@@ -24,8 +32,9 @@ export const usePrefetch = () => {
   const getCachedProductDetails = useStore((state) => state.getCachedProductDetails);
 
   useEffect(() => {
-    // Product lists are several megabytes. On phones, wait for a pause so that
-    // loading them doesn't start mid-scroll, and leave decoding photos for later.
+    // Product lists are several megabytes, and unpacking them freezes a phone for
+    // a moment. So phones wait for a pause in scrolling, past the door scene, and
+    // leave decoding photos for later.
     const phone = window.matchMedia('(pointer: coarse)').matches;
     let cancelled = false;
 

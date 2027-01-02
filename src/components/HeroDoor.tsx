@@ -14,6 +14,13 @@ const PASSED = 116;
 const FIRST_LOOK = 0.31;
 const INSIDE = 0.5;
 
+// On phones the whole scene is handed to the browser as this many still poses.
+const POSES = 96;
+
+type ScrollTimelineClass = new (options: { subject: Element; axis: 'block' }) => AnimationTimeline;
+const scrollTimeline = () =>
+  (window as unknown as { ViewTimeline?: ScrollTimelineClass }).ViewTimeline;
+
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const range = (p: number, from: number, to: number) => clamp((p - from) / (to - from));
@@ -44,11 +51,15 @@ export default function HeroDoor() {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     // Fingers already scroll smoothly; easing on top of them reads as lag.
     const touch = window.matchMedia('(pointer: coarse)');
+    // A full-screen photo layer at phone resolution is larger than the photo
+    // itself, so lay it out at half size and let the transform enlarge it.
+    const density = touch.matches ? 0.5 : 1;
     let frame = 0;
     let restTimer = 0;
     let lastFrame = 0;
     let box = { x: 0, y: 0, w: 1, h: 1, vw: 1, vh: 1, start: 0, distance: 0, ratio: 1, coverH: 1 };
     let progress = -1;
+    let handedOver: Animation[] = [];
     let hover = 0;
     let hoverTarget = 0;
     const startedAt = performance.now();
@@ -71,8 +82,8 @@ export default function HeroDoor() {
         ratio,
         coverH,
       };
-      photo.style.width = `${coverH * ratio}px`;
-      photo.style.height = `${coverH}px`;
+      photo.style.width = `${coverH * ratio * density}px`;
+      photo.style.height = `${coverH * density}px`;
       cameras.forEach((el) => {
         el.style.transformOrigin = `${box.x + box.w / 2}px ${box.y + box.h / 2}px`;
       });
@@ -83,22 +94,11 @@ export default function HeroDoor() {
         ? 0
         : clamp((window.scrollY - box.start) / box.distance);
 
-    // Everything below only sets transform and opacity, so the browser can move
-    // finished layers around instead of painting the scene again every frame.
-    const draw = (now: number) => {
-      const goal = target();
-      const elapsed = Math.max(0, Math.min(64, now - lastFrame));
-      lastFrame = now;
-      progress =
-        progress < 0 || touch.matches
-          ? goal
-          : lerp(progress, goal, 1 - Math.exp(-elapsed / 80));
-      if (Math.abs(goal - progress) < 0.0005) progress = goal;
-      hover = lerp(hover, hoverTarget, 0.1);
-
-      const intro = still.matches ? 1 : easeOut(clamp((now - startedAt - 350) / 1700));
-      const swing = easeInOut(range(progress, 0, 0.55));
-      const walk = easeInOut(range(progress, 0.2, 0.86));
+    // The scene at one point of the scroll. Only transform and opacity change, so
+    // the browser moves finished layers instead of painting the scene again.
+    const pose = (at: number, intro: number) => {
+      const swing = easeInOut(range(at, 0, 0.55));
+      const walk = easeInOut(range(at, 0.2, 0.86));
 
       const { x, y, w, h, vw, vh, ratio, coverH } = box;
       const full = Math.max(vw / w, vh / h) * 1.03;
@@ -133,29 +133,87 @@ export default function HeroDoor() {
       const angle = lerp(
         lerp(AJAR * intro + hover * 12, OPEN, swing),
         PASSED,
-        range(progress, 0.5, 0.85),
+        range(at, 0.5, 0.85),
       );
       const camera = `translate(${cx - (x + w / 2)}px, ${cy - (y + h / 2)}px) scale(${scale})`;
       // The opening is a stretched clipping box; the photo inside undoes the stretch.
       const sx = (right - left) / vw;
       const sy = (bottom - top) / vh;
-      const zoom = photoH / coverH;
+      const zoom = photoH / (coverH * density);
 
+      return {
+        camera,
+        leaf: `rotateY(${angle}deg)`,
+        opening: `translate(${left}px, ${top}px) scale(${sx}, ${sy})`,
+        photo: `translate(${(photoX - left) / sx}px, ${(photoY - top) / sy}px) scale(${zoom / sx}, ${zoom / sy})`,
+        copy: 1 - range(at, 0.08, 0.34),
+        spill: lerp(0.35 * intro, 1, swing) * (1 - range(at, 0.6, 0.8)),
+      };
+    };
+
+    const markInside = (at: number) => {
+      const inside = String(at > 0.82);
+      if (stage.dataset.inside !== inside) stage.dataset.inside = inside;
+    };
+
+    // Ties the scene to the scroll position inside the browser itself, so it keeps
+    // up with the finger even while the page is busy. Older phones use draw().
+    const handOver = () => {
+      handedOver.forEach((animation) => animation.cancel());
+      handedOver = [];
+      const Timeline = scrollTimeline();
+      if (!Timeline || !touch.matches || still.matches || box.distance <= 0) return false;
+
+      const timeline = new Timeline({ subject: section, axis: 'block' });
+      const poses = Array.from({ length: POSES + 1 }, (_, i) => pose(i / POSES, 1));
+      const play = (el: HTMLElement, frames: Keyframe[]) => {
+        handedOver.push(
+          el.animate(frames, {
+            timeline,
+            rangeStart: 'contain 0%',
+            rangeEnd: 'contain 100%',
+            fill: 'both',
+          } as KeyframeAnimationOptions),
+        );
+      };
+      cameras.forEach((el) => play(el, poses.map(({ camera }) => ({ transform: camera }))));
+      play(leaf, poses.map((p) => ({ transform: p.leaf })));
+      play(opening, poses.map((p) => ({ transform: p.opening })));
+      play(photo, poses.map((p) => ({ transform: p.photo })));
+      play(copy, poses.map((p) => ({ opacity: p.copy })));
+      play(spill, poses.map((p) => ({ opacity: p.spill })));
+      return true;
+    };
+
+    const draw = (now: number) => {
+      const goal = target();
+      const elapsed = Math.max(0, Math.min(64, now - lastFrame));
+      lastFrame = now;
+      progress =
+        progress < 0 || touch.matches
+          ? goal
+          : lerp(progress, goal, 1 - Math.exp(-elapsed / 80));
+      if (Math.abs(goal - progress) < 0.0005) progress = goal;
+      hover = lerp(hover, hoverTarget, 0.1);
+
+      const intro = still.matches ? 1 : easeOut(clamp((now - startedAt - 350) / 1700));
+      const scene = pose(progress, intro);
       cameras.forEach((el) => {
-        el.style.transform = camera;
+        el.style.transform = scene.camera;
       });
-      leaf.style.transform = `rotateY(${angle}deg)`;
-      opening.style.transform = `translate(${left}px, ${top}px) scale(${sx}, ${sy})`;
-      photo.style.transform = `translate(${(photoX - left) / sx}px, ${(photoY - top) / sy}px) scale(${zoom / sx}, ${zoom / sy})`;
-      copy.style.setProperty('--copy', `${1 - range(progress, 0.08, 0.34)}`);
-      spill.style.opacity = `${lerp(0.35 * intro, 1, swing) * (1 - range(progress, 0.6, 0.8))}`;
-      stage.dataset.inside = progress > 0.82 ? 'true' : 'false';
+      leaf.style.transform = scene.leaf;
+      opening.style.transform = scene.opening;
+      photo.style.transform = scene.photo;
+      copy.style.setProperty('--copy', `${scene.copy}`);
+      spill.style.opacity = `${scene.spill}`;
+      markInside(progress);
 
       const settled =
         progress === goal && intro === 1 && Math.abs(hover - hoverTarget) < 0.002;
       frame = settled ? 0 : requestAnimationFrame(draw);
-      if (settled) {
-        // Once still, let the browser redraw the scene at full sharpness.
+      // Once still, let the browser redraw the scene at full sharpness. Phones
+      // skip this: redrawing at every pause makes the next swipe start late.
+      if (settled && !touch.matches) {
         window.clearTimeout(restTimer);
         restTimer = window.setTimeout(() => {
           stage.dataset.moving = 'false';
@@ -171,12 +229,20 @@ export default function HeroDoor() {
       frame = requestAnimationFrame(draw);
     };
     const onScroll = () => {
+      if (handedOver.length) {
+        markInside(target());
+        return;
+      }
       // Nothing to do while the visitor is reading further down the page.
       if (target() !== progress) wake();
     };
-    const onResize = () => {
+    const onResize = (event?: Event) => {
+      // The address bar sliding away resizes the window but not the scene.
+      const same = stage.clientWidth === box.vw && stage.clientHeight === box.vh;
+      if (event?.type === 'resize' && same) return;
       measure();
-      wake();
+      if (handOver()) markInside(target());
+      else wake();
     };
     const onEnter = () => {
       hoverTarget = still.matches || touch.matches ? 0 : 1;
@@ -189,7 +255,17 @@ export default function HeroDoor() {
 
     measure();
     stage.dataset.moving = 'true';
-    draw(performance.now());
+    if (handOver()) {
+      markInside(target());
+      // The door still swings ajar on arrival. That turn is on the leaf's face, as
+      // two animations on one element would take the scene back from the browser.
+      leaf.firstElementChild?.animate([{ transform: `rotateY(${-AJAR}deg)` }, { transform: 'rotateY(0deg)' }], {
+        duration: 1700,
+        delay: 350,
+        fill: 'backwards',
+        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+      });
+    } else draw(performance.now());
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
     still.addEventListener('change', onResize);
@@ -197,6 +273,7 @@ export default function HeroDoor() {
     door.addEventListener('pointerenter', onEnter);
     door.addEventListener('pointerleave', onLeave);
     return () => {
+      handedOver.forEach((animation) => animation.cancel());
       cancelAnimationFrame(frame);
       window.clearTimeout(restTimer);
       window.removeEventListener('scroll', onScroll);
@@ -217,7 +294,7 @@ export default function HeroDoor() {
         </div>
 
         <div className="hero-photo">
-          <img src={CATEGORY_PHOTOS.interior} alt="" />
+          <img src={CATEGORY_PHOTOS.interior} alt="" decoding="async" />
         </div>
 
         <div className="hero-camera">

@@ -317,6 +317,8 @@
   bottom: calc(13svh - 10px);
   width: var(--door-w);
 }
+.hero-door .door-leaf { transform-style: preserve-3d; }
+.hero-door .door-leaf-face { transform-origin: left; }
 .hero-copy {
   position: absolute;
   left: max(var(--gutter), calc((100vw - 1520px) / 2 + var(--gutter)));
@@ -366,6 +368,8 @@
   .hero-copy h1 { font-size: clamp(1.9rem, 8.4vw, 3.4rem); }
   .hero-copy p { margin: 0.7rem 0 1.1rem; }
   .hero-copy .btn { padding: 0.85rem 1.5rem; }
+  .hero-inside { clip-path: none; transform: translateY(101%); transition: transform 0.6s var(--soft-close), visibility 0s 0.6s; }
+  [data-inside='true'] .hero-inside { clip-path: none; transform: none; }
 }
 
 /* ---------- Collections ---------- */
